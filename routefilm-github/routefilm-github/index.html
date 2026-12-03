@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RouteFilm · 그 일정, 진짜 가능할까?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#EEF2F4;--panel:#FFFFFF;--ink:#13233A;--muted:#5B6B7F;--line:#D5DDE3;--route:#0E8C7F;--route-soft:#E1F3F0;--stop:#F5B700;--warn:#B3401F;--warn-soft:#FBE9E3;--ok:#1C7A43;--ok-soft:#E3F4EA;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1720;--panel:#17222E;--ink:#E6EDF3;--muted:#93A3B5;--line:#2A3846;--route:#2CC3B2;--route-soft:#173533;--stop:#F5B700;--warn:#FF8A73;--warn-soft:#3A2420;--ok:#5FD08F;--ok-soft:#173226;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--stop);outline-offset:2px}
+a{color:var(--route)}
+
+header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:18px 20px 6px;max-width:1200px;margin:0 auto}
+header h1{margin:0;font-size:20px;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted);font-size:14px}
+header a{margin-left:auto;font-size:13px}
+
+.wrap{max-width:1200px;margin:0 auto;padding:10px 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:18px;align-items:start}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}.side{order:-1}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 12px;font-size:15px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.grid2{grid-template-columns:1fr}}
+label.f{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.inp{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.search{position:relative}
+.suggest{position:absolute;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;z-index:1000;box-shadow:0 8px 24px rgba(0,0,0,.15);max-height:260px;overflow:auto}
+.suggest[hidden]{display:none}
+.suggest li{padding:8px 10px;border-radius:6px;cursor:pointer;font-size:14px}
+.suggest li small{display:block;color:var(--muted);font-size:12px}
+.suggest li:hover,.suggest li.on{background:var(--bg)}
+
+.places{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.place{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px}
+.num{width:26px;height:26px;border-radius:50%;background:var(--stop);color:#13233A;font-weight:700;font-size:13px;display:grid;place-items:center}
+.place .name{font-weight:700;font-size:15px}
+.place .meta{font-size:12px;color:var(--muted);margin-top:2px}
+.place .opts{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:13px}
+.place .opts input[type=number]{width:64px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.icons{display:flex;gap:4px}
+.icon{width:32px;height:32px;border:1px solid var(--line);background:none;border-radius:8px;cursor:pointer;color:var(--muted)}
+.icon:disabled{opacity:.3;cursor:default}
+.empty{color:var(--muted);font-size:14px;padding:6px 2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--route);color:#fff;border:0;border-radius:10px;padding:12px 18px;font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:wait}
+.ghost{background:none;border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:10px 14px;cursor:pointer;font-size:14px}
+
+.summary{border-radius:12px;padding:14px 16px;margin-bottom:14px;font-size:15px;line-height:1.5}
+.summary b{font-size:18px}
+.summary.ok{background:var(--ok-soft);color:var(--ok)}
+.summary.bad{background:var(--warn-soft);color:var(--warn)}
+.summary small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+
+.tl{list-style:none;margin:0;padding:0}
+.stop{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:start}
+.time{font-weight:700;font-variant-numeric:tabular-nums;padding-top:2px}
+.stop .box{border-left:3px solid var(--stop);padding:2px 0 10px 12px}
+.stop .box .name{font-weight:700}
+.stop .box .meta{font-size:13px;color:var(--muted)}
+.leg{display:grid;grid-template-columns:56px 1fr;gap:12px}
+.leg .box{border-left:3px dashed var(--line);margin-left:0;padding:6px 0 14px 12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px}
+.chip{border-radius:999px;padding:3px 9px;background:var(--bg);border:1px solid var(--line)}
+.chip.walk{background:var(--route-soft);border-color:transparent}
+.chip.subway{background:#E8EEFF;border-color:transparent;color:#2A4BB5}
+.chip.bus{background:#E9F7E5;border-color:transparent;color:#2D7A22}
+@media (prefers-color-scheme:dark){.chip.subway{background:#1F2A4A;color:#9FB4FF}.chip.bus{background:#1E3320;color:#8FD883}}
+.legmeta{font-size:12px;color:var(--muted);margin-top:4px}
+.legmeta.warn{color:var(--warn)}
+.preview{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;text-decoration:none}
+
+#map{height:420px;border-radius:12px}
+@media (max-width:900px){#map{height:280px}}
+.status{font-size:13px;color:var(--muted);margin-top:10px;min-height:1em}
+.note{font-size:12px;color:var(--muted);line-height:1.6}
+.simtop{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.prob{font-size:44px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.prob.ok{color:var(--ok)}.prob.mid{color:#B7791F}.prob.bad{color:var(--warn)}
+@media (prefers-color-scheme:dark){.prob.mid{color:#F2C14E}}
+.simtop p{margin:0;font-size:14px;line-height:1.6}
+.hist{width:100%;height:auto;margin:14px 0 4px;display:block}
+.histlab{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.risks{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.risks li{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.risks b{display:block}
+.risks small{color:var(--muted)}
+.advice{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--route-soft);font-size:14px;line-height:1.6}
+.cg{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;margin-left:4px;vertical-align:1px;background:var(--bg);border:1px solid var(--line)}
+.cg.l1{background:#E3F4EA;color:#1C7A43;border-color:transparent}.cg.l2{background:#FFF5D6;color:#8A6100;border-color:transparent}
+.cg.l3{background:#FFE7D1;color:#A24A00;border-color:transparent}.cg.l4{background:#FBE0DA;color:#A5301B;border-color:transparent}
+@media (prefers-color-scheme:dark){.cg.l1{background:#173226;color:#5FD08F}.cg.l2{background:#3A3216;color:#F2C14E}.cg.l3{background:#3D2A17;color:#FFB070}.cg.l4{background:#3D1F1A;color:#FF8A73}}
+</style>
+</head>
+<body>
+<header>
+  <h1>RouteFilm</h1>
+  <p>그 일정, 진짜 가능한지 출발 전에 확인해요</p>
+  <a href="preview.html">길 미리 보기만 하기 →</a>
+</header>
+
+<div class="wrap">
+  <main>
+    <section class="card">
+      <h2>1. 언제, 어디서 출발하나요?</h2>
+      <div class="grid2">
+        <div><label class="f" for="date">날짜</label><input class="inp" type="date" id="date"></div>
+        <div><label class="f" for="startTime">출발 시각</label><input class="inp" type="time" id="startTime" step="300"></div>
+        <div class="search"><label class="f" for="startQ">출발 장소</label><input class="inp" id="startQ" autocomplete="off"><ul class="suggest" id="startQ-list" hidden></ul></div>
+        <div class="search"><label class="f" for="endQ">마지막에 도착할 곳</label><input class="inp" id="endQ" autocomplete="off"><ul class="suggest" id="endQ-list" hidden></ul></div>
+        <div><label class="f" for="deadline">그곳에 도착해야 하는 시각 (예: 천안행 KTX 출발)</label><input class="inp" type="time" id="deadline" step="300"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. 가고 싶은 곳을 담아 주세요</h2>
+      <div class="search">
+        <input class="inp" id="addQ" placeholder="장소 이름이나 주소 (예: 서울숲, 성수 카페)" autocomplete="off">
+        <ul class="suggest" id="addQ-list" hidden></ul>
+      </div>
+      <ul class="places" id="places"></ul>
+      <div class="row" style="margin-top:10px">
+        <button class="ghost" id="sample">성수동 예시 코스 불러오기</button>
+        <button class="ghost" id="clear">모두 지우기</button>
+      </div>
+    </section>
+
+    <div class="row" style="margin-bottom:14px">
+      <button class="btn" id="compute">이동 시간 계산하기</button>
+    </div>
+    <div class="status" id="status" aria-live="polite"></div>
+
+    <section id="result" hidden>
+      <section class="card" id="simCard">
+        <h2>3. 시뮬레이션 결과</h2>
+        <div id="simBody">시뮬레이션 준비 중</div>
+        <p class="note" id="simMeta"></p>
+      </section>
+      <div class="summary" id="summary"></div>
+      <section class="card">
+        <h2>4. 일정표</h2>
+        <ol class="tl" id="timeline"></ol>
+        <p class="note">시각은 변수 없이 계산한 기본값이고, 괄호 안은 시뮬레이션에서 보통(가운데)과 늦을 때(10번 중 1번) 도착 시각이에요.</p>
+      </section>
+    </section>
+  </main>
+
+  <aside class="side">
+    <section class="card" style="padding:10px">
+      <div id="map" role="img" aria-label="일정 지도"></div>
+    </section>
+  </aside>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ============ 기본값과 저장 ============ */
+const $ = id => document.getElementById(id);
+const store = {
+  get: (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+const SEOUL_STATION = { name: '서울역', lat: 37.55465, lng: 126.97059 };
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const STAY_BY_CAT = { FD6: 60, CE7: 45, AT4: 60, CT1: 60, SW8: 0 };
+const SAMPLE = ['서울숲', '어니언 성수', '대림창고', '성수 연무장길'];
+const WALK_LIMIT = 1100;  // 이보다 가까우면 걷기(m)
+
+let state = store.get('rf_plan_v1', null) || {
+  date: today(), startTime: '11:00', deadline: '21:30',
+  start: SEOUL_STATION, end: SEOUL_STATION, places: []
+};
+if (!state.date || state.date < today()) state.date = today();
+const save = () => store.set('rf_plan_v1', state);
+
+let cfg = {}, places = null;
+
+/* ============ 계산 도우미 ============ */
+const rad = d => d * Math.PI / 180;
+function dist(a, b){
+  const R = 6371000, dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const toMin = t => { const [h, m] = (t || '0:0').split(':').map(Number); return h * 60 + m; };
+const toClock = m => { m = Math.round(m); const d = Math.floor(m / 1440); m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0') + (d > 0 ? ' (+1일)' : ''); };
+const fmtDist = m => m >= 1000 ? (m/1000).toFixed(1) + 'km' : Math.round(m/10)*10 + 'm';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+/* ============ 카카오 장소 검색 ============ */
+function loadKakao(key){
+  return new Promise((res, rej) => {
+    if (!key) return rej(new Error('no key'));
+    const s = document.createElement('script');
+    s.src = 'https://dapi.kakao.com/v2/maps/sdk.js?appkey=' + encodeURIComponent(key) + '&libraries=services&autoload=false';
+    s.onload = () => (window.kakao && kakao.maps) ? kakao.maps.load(res) : rej(new Error('sdk'));
+    s.onerror = () => rej(new Error('sdk'));
+    document.head.appendChild(s);
+  });
+}
+function searchPlaces(q){
+  if (!places) return Promise.resolve([]);
+  const once = opts => new Promise(res => places.keywordSearch(q, (data, st) =>
+    res(st === kakao.maps.services.Status.OK ? data : []), opts));
+  const map = d => d.map(it => ({ name: it.place_name, addr: it.road_address_name || it.address_name, cat: it.category_group_code || '', catName: (it.category_name || '').split(' > ').pop(), lat: +it.y, lng: +it.x }));
+  return once({ location: new kakao.maps.LatLng(37.5565, 127.0), radius: 20000 })
+    .then(d => d.length ? d : once({})).then(map);
+}
+function attachSearch(id, onPick){
+  const input = $(id), list = $(id + '-list');
+  let t = null, items = [], on = -1;
+  const close = () => { list.hidden = true; on = -1; };
+  const pick = it => { close(); onPick(it); };
+  input.addEventListener('input', () => {
+    clearTimeout(t);
+    const q = input.value.trim();
+    if (q.length < 2) return close();
+    t = setTimeout(() => searchPlaces(q).then(data => {
+      items = data.slice(0, 6); list.innerHTML = '';
+      items.forEach(it => {
+        const li = document.createElement('li');
+        li.innerHTML = '<span></span><small></small>';
+        li.firstChild.textContent = it.name;
+        li.lastChild.textContent = [it.catName, it.addr].filter(Boolean).join(' · ');
+        li.onmousedown = e => { e.preventDefault(); pick(it); };
+        list.appendChild(li);
+      });
+      list.hidden = !items.length;
+    }), 250);
+  });
+  input.addEventListener('keydown', e => {
+    if (list.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+      e.preventDefault();
+      on = (on + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      [...list.children].forEach((li, i) => li.classList.toggle('on', i === on));
+    } else if (e.key === 'Enter'){ e.preventDefault(); pick(items[on >= 0 ? on : 0]); }
+    else if (e.key === 'Escape') close();
+  });
+  input.addEventListener('blur', () => setTimeout(close, 150));
+}
+
+/* ============ 장소 목록 ============ */
+function addPlace(it){
+  state.places.push({ id: Date.now() + Math.random(), name: it.name, addr: it.addr, cat: it.cat, catName: it.catName, lat: it.lat, lng: it.lng, stay: STAY_BY_CAT[it.cat] ?? 40, wait: it.cat === 'FD6' });
+  save(); renderPlaces(); markStale();
+}
+function renderPlaces(){
+  const ul = $('places'); ul.innerHTML = '';
+  if (!state.places.length){ ul.innerHTML = '<li class="empty">아직 담은 곳이 없어요. 위에서 검색하거나 예시 코스를 불러와 보세요.</li>'; return; }
+  state.places.forEach((p, i) => {
+    const li = document.createElement('li'); li.className = 'place';
+    li.innerHTML =
+      '<div class="num">' + (i + 1) + '</div>' +
+      '<div><div class="name">' + esc(p.name) + '</div><div class="meta">' + esc([p.catName, p.addr].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="opts"><label>머무는 시간 <input type="number" min="5" max="300" step="5" value="' + p.stay + '"> 분</label>' +
+      '<label><input type="checkbox"' + (p.wait ? ' checked' : '') + '> 웨이팅 있는 곳</label></div></div>' +
+      '<div class="icons"><button class="icon" aria-label="위로"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+      '<button class="icon" aria-label="아래로"' + (i === state.places.length - 1 ? ' disabled' : '') + '>↓</button>' +
+      '<button class="icon" aria-label="삭제">✕</button></div>';
+    const [stay, wait] = li.querySelectorAll('input');
+    stay.onchange = () => { p.stay = Math.max(5, +stay.value || 30); save(); markStale(); };
+    wait.onchange = () => { p.wait = wait.checked; save(); };
+    const [up, down, del] = li.querySelectorAll('.icon');
+    up.onclick = () => { [state.places[i-1], state.places[i]] = [state.places[i], state.places[i-1]]; save(); renderPlaces(); markStale(); };
+    down.onclick = () => { [state.places[i+1], state.places[i]] = [state.places[i], state.places[i+1]]; save(); renderPlaces(); markStale(); };
+    del.onclick = () => { state.places.splice(i, 1); save(); renderPlaces(); markStale(); };
+    ul.appendChild(li);
+  });
+}
+function markStale(){
+  if (!$('result').hidden) $('status').textContent = '일정이 바뀌었어요. 다시 계산해 주세요.';
+  drawMap(null);
+}
+
+/* ============ 이동 시간 계산 ============ */
+const legCache = store.get('rf_leg_cache', {});
+const cacheKey = (kind, a, b) => kind + ':' + [a.lat, a.lng, b.lat, b.lng].map(v => v.toFixed(4)).join(',');
+function cached(kind, a, b, fn){
+  const k = cacheKey(kind, a, b), hit = legCache[k];
+  if (hit && Date.now() - hit.at < 86400000) return Promise.resolve(hit.v);
+  return fn().then(v => { legCache[k] = { at: Date.now(), v }; store.set('rf_leg_cache', legCache); return v; });
+}
+const qs = (a, b) => 'sx=' + a.lng + '&sy=' + a.lat + '&ex=' + b.lng + '&ey=' + b.lat;
+
+function walkLeg(a, b){
+  return cached('walk', a, b, async () => {
+    const r = await fetch('/api/walk?' + qs(a, b));
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+    return { kind: 'walk', minutes: Math.max(1, Math.round(j.seconds / 60)), distance: j.distance, path: j.path, source: 'TMAP 보행자' };
+  });
+}
+function odsayLeg(a, b){
+  if (!cfg.odsayKey) return Promise.reject(new Error('ODsay 키 없음'));
+  return cached('odsay', a, b, async () => {
+    const r = await fetch('https://api.odsay.com/v1/api/searchPubTransPathT?SX=' + a.lng + '&SY=' + a.lat + '&EX=' + b.lng + '&EY=' + b.lat + '&apiKey=' + encodeURIComponent(cfg.odsayKey));
+    const j = await r.json();
+    const p = j.result && j.result.path && j.result.path[0];
+    if (!p){ const e = Array.isArray(j.error) ? j.error[0] : j.error; throw new Error((e && (e.message || e.msg)) || 'ODsay 결과 없음'); }
+    const legs = p.subPath.map(s => s.trafficType === 1 ? { mode: 'subway', name: (s.lane[0].name || '').replace('수도권 ', ''), minutes: s.sectionTime }
+      : s.trafficType === 2 ? { mode: 'bus', name: (s.lane[0].busNo || '') + '번', minutes: s.sectionTime }
+      : { mode: 'walk', name: '', minutes: s.sectionTime }).filter(l => l.minutes > 0 || l.mode !== 'walk');
+    const rides = legs.filter(l => l.mode !== 'walk').length;
+    return { kind: 'transit', minutes: p.info.totalTime, transfers: Math.max(0, rides - 1), legs, source: 'ODsay' };
+  });
+}
+function tmapTransitLeg(a, b){
+  return cached('tmapt', a, b, async () => {
+    const r = await fetch('/api/transit?' + qs(a, b));
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+    return { kind: 'transit', minutes: j.minutes, transfers: j.transfers, legs: j.legs, source: 'TMAP 대중교통' };
+  });
+}
+function estimateLeg(a, b, why){
+  const d = dist(a, b);
+  if (d <= WALK_LIMIT) return { kind: 'walk', minutes: Math.max(1, Math.round(d * 1.3 / 70)), distance: d * 1.3, estimate: true, why };
+  return { kind: 'transit', minutes: Math.round(10 + d * 1.25 / 450 + 5), transfers: null, legs: [], estimate: true, why };
+}
+async function computeLeg(a, b){
+  const d = dist(a, b);
+  if (d < 30) return { kind: 'walk', minutes: 0, distance: 0, source: '같은 곳' };
+  if (d <= WALK_LIMIT){
+    try { return await walkLeg(a, b); } catch (e) { return estimateLeg(a, b, e.message); }
+  }
+  let why = '';
+  try { return await odsayLeg(a, b); } catch (e) { why = 'ODsay: ' + e.message; }
+  try { return await tmapTransitLeg(a, b); } catch (e) { why += ' / TMAP: ' + e.message; }
+  return estimateLeg(a, b, why);
+}
+
+async function computeAll(){
+  if (!state.places.length){ $('status').textContent = '가고 싶은 곳을 하나 이상 담아 주세요.'; return; }
+  const stops = [{ ...state.start, role: 'start' }, ...state.places.map(p => ({ ...p, role: 'place' })), { ...state.end, role: 'end' }];
+  $('compute').disabled = true;
+  const legs = [];
+  for (let i = 0; i < stops.length - 1; i++){
+    $('status').textContent = '이동 시간 계산 중 ' + (i + 1) + ' / ' + (stops.length - 1) + ': ' + stops[i].name + ' → ' + stops[i+1].name;
+    legs.push(await computeLeg(stops[i], stops[i+1]));
+  }
+  $('status').textContent = '장소별 혼잡도를 확인하는 중';
+  await attachCongestion(stops);
+  renderTimeline(stops, legs, null);
+  drawMap(stops, legs);
+  $('status').textContent = '같은 일정을 1,000번 시뮬레이션하는 중';
+  $('simBody').textContent = '시뮬레이션 중';
+  const sim = await runSimulation(stops, legs);
+  renderSim(stops, legs, sim);
+  renderTimeline(stops, legs, sim);
+  $('compute').disabled = false;
+  $('status').textContent = '';
+}
+
+/* ============ 혼잡도 (서울시 실시간 인구데이터) ============ */
+// 장소마다 반경 1km 안의 가장 가까운 서울 핫스팟에 연결해요. 좌표는 대략적인 중심점이에요.
+const HOTSPOTS = [
+  ['성수카페거리', 37.5446, 127.0557], ['서울숲공원', 37.5444, 127.0374], ['건대입구역', 37.5404, 127.0692],
+  ['뚝섬한강공원', 37.5297, 127.0670], ['서울역', 37.5547, 126.9707], ['명동 관광특구', 37.5636, 126.9850],
+  ['홍대 관광특구', 37.5563, 126.9236], ['연남동', 37.5627, 126.9255], ['이태원 관광특구', 37.5345, 126.9946],
+  ['강남역', 37.4979, 127.0276], ['잠실 관광특구', 37.5133, 127.1001], ['여의도', 37.5219, 126.9245],
+  ['광화문·덕수궁', 37.5717, 126.9768], ['경복궁', 37.5796, 126.9770], ['북촌한옥마을', 37.5826, 126.9830],
+  ['익선동', 37.5745, 126.9895]
+];
+const LEVEL_CLASS = { '여유': 'l1', '보통': 'l2', '약간 붐빔': 'l3', '붐빔': 'l4' };
+function nearestArea(p){
+  let best = null, bd = 1000;
+  HOTSPOTS.forEach(([n, lat, lng]) => { const d = dist(p, { lat, lng }); if (d < bd){ bd = d; best = n; } });
+  return best;
+}
+// 실시간 예측이 없을 때 쓰는 기본 패턴 (가정값): 주말 낮은 약간 붐빔, 평일은 점심·저녁만 보통
+function patternLevel(dateStr, h){
+  const wd = new Date(dateStr + 'T00:00').getDay(), weekend = wd === 0 || wd === 6;
+  if (weekend) return h >= 12 && h < 19 ? '약간 붐빔' : (h >= 10 && h < 21 ? '보통' : '여유');
+  return (h === 12 || (h >= 18 && h < 20)) ? '보통' : '여유';
+}
+async function attachCongestion(stops){
+  const areas = [...new Set(stops.filter(s => s.role === 'place').map(nearestArea).filter(Boolean))];
+  let data = {};
+  if (areas.length){
+    try { const r = await fetch('/api/congestion?areas=' + encodeURIComponent(areas.join(','))); if (r.ok) data = (await r.json()).areas || {}; } catch (e) {}
+  }
+  const isToday = state.date === today();
+  stops.forEach(s => {
+    if (s.role !== 'place') return;
+    const a = nearestArea(s), d = a && data[a];
+    s.area = a; s.congest = {}; let live = 0;
+    for (let h = 0; h < 24; h++){
+      const k = state.date + ' ' + String(h).padStart(2, '0');
+      if (isToday && d && d.fc && d.fc[k]){ s.congest[h] = d.fc[k]; live++; }
+      else s.congest[h] = patternLevel(state.date, h);
+    }
+    s.congestSrc = live ? (a + ' 실시간 예측') : '요일·시간대 기본 패턴';
+  });
+}
+const levelAt = (s, minute) => s.congest ? s.congest[Math.floor(minute / 60) % 24] : null;
+
+/* ============ 시뮬레이션 ============ */
+async function runSimulation(stops, legs){
+  const payload = {
+    start: toMin(state.startTime), deadline: toMin(state.deadline), runs: 1000,
+    stops: stops.map(s => ({ name: s.name, role: s.role, stay: s.role === 'place' ? s.stay : 0, wait: !!s.wait, cat: s.cat || '', congest: s.congest || {} })),
+    legs: legs.map(l => ({ kind: l.kind, minutes: l.minutes, transfers: l.transfers || 0 }))
+  };
+  try {
+    const r = await fetch('/api/simulate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const j = await r.json();
+    if (!r.ok || j.error) throw new Error(j.error || 'HTTP ' + r.status);
+    j.engine = 'SimPy 서버';
+    return j;
+  } catch (e) {
+    const j = simulateInBrowser(payload);
+    j.engine = '브라우저 계산 (SimPy 서버 연결 실패: ' + e.message + ')';
+    return j;
+  }
+}
+
+// SimPy 서버와 같은 모델을 브라우저에서 계산하는 예비용
+function simulateInBrowser(data){
+  let seed = 42;
+  const rand = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const uni = (a, b) => a + (b - a) * rand();
+  const normal = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+  const logn = sg => Math.exp(sg * normal());
+  const tri = (lo, hi, mode) => { const u = rand(), c = hi === lo ? 0.5 : (mode - lo) / (hi - lo); return u < c ? lo + Math.sqrt(u * (hi - lo) * (mode - lo)) : hi - Math.sqrt((1 - u) * (hi - lo) * (hi - mode)); };
+  const CG = { '여유': 0.7, '보통': 1, '약간 붐빔': 1.3, '붐빔': 1.7 };
+  const WAIT = { FD6: [5, 50, 20], CE7: [0, 25, 8] };
+  const { stops, legs, start, deadline, runs } = data;
+  const ends = [], perStop = stops.map(() => []), comp = {};
+  const push = (k, v) => (comp[k] = comp[k] || []).push(v);
+  for (let r = 0; r < runs; r++){
+    let now = 0; perStop[0].push(start);
+    legs.forEach((leg, i) => {
+      const base = Math.max(0, leg.minutes || 0); let t = 0;
+      if (base > 0 && leg.kind === 'walk'){ t = base * logn(0.12); if (rand() < 0.25) t += uni(2, 8); }
+      else if (base > 0){ t = base * logn(0.10) + uni(0, 6) + (leg.transfers || 0) * uni(1, 4); if (rand() < 0.12) t += uni(4, 10); }
+      now += t; push('leg:' + i, t - base);
+      const s = stops[i + 1]; perStop[i + 1].push(start + now);
+      if (s.role !== 'place') return;
+      const m = CG[s.congest[String(Math.floor((start + now) / 60) % 24)]] || 1;
+      if (s.wait){ const [lo, hi, mo] = WAIT[s.cat] || [0, 30, 10]; const w = tri(lo * m, hi * m, mo * m); now += w; push('wait:' + (i + 1), w); }
+      if (s.stay > 0){ const st = tri(s.stay * 0.8, s.stay * 1.4, s.stay * (1 + 0.15 * (m - 1))); now += st; push('stay:' + (i + 1), st - s.stay); }
+    });
+    ends.push(start + now);
+  }
+  const pct = (v, p) => { v = [...v].sort((a, b) => a - b); const k = (v.length - 1) * p / 100, f = Math.floor(k), c = Math.min(f + 1, v.length - 1); return v[f] + (v[c] - v[f]) * (k - f); };
+  const base = start + legs.reduce((a, l) => a + (l.minutes || 0), 0) + stops.reduce((a, s) => a + (s.role === 'place' ? s.stay : 0), 0);
+  const lo = Math.min(...ends), hi = Math.max(...ends), width = hi - lo <= 90 ? 5 : 10, sb = Math.floor(lo / width) * width;
+  const counts = new Array(Math.floor((hi - sb) / width) + 1).fill(0); ends.forEach(e => counts[Math.floor((e - sb) / width)]++);
+  const risks = Object.entries(comp).map(([k, v]) => { const [type, idx] = k.split(':'); return { type, idx: +idx, mean: v.reduce((a, b) => a + b, 0) / v.length, p90: pct(v, 90) }; }).sort((a, b) => b.p90 - a.p90).slice(0, 6);
+  return { runs, success: ends.filter(e => e <= deadline).length / runs, p10: pct(ends, 10), p50: pct(ends, 50), p90: pct(ends, 90), base,
+    hist: { start: sb, width, counts }, stops: perStop.map(v => ({ p50: pct(v, 50), p90: pct(v, 90) })), risks };
+}
+
+function histSvg(sim){
+  const W = 300, H = 70, { start, width, counts } = sim.hist, n = counts.length, max = Math.max(...counts, 1);
+  const lo = start, hi = start + width * n, deadline = toMin(state.deadline);
+  const x = m => (m - lo) / (hi - lo) * W, bw = W / n;
+  let bars = '';
+  counts.forEach((c, i) => {
+    const mid = lo + width * (i + 0.5), h = Math.max(1, c / max * (H - 6));
+    bars += '<rect x="' + (i * bw + 0.5).toFixed(1) + '" y="' + (H - h).toFixed(1) + '" width="' + Math.max(1, bw - 1).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1.5" fill="' + (mid <= deadline ? 'var(--route)' : 'var(--warn)') + '"/>';
+  });
+  let line = '';
+  if (deadline >= lo && deadline <= hi) line = '<line x1="' + x(deadline).toFixed(1) + '" x2="' + x(deadline).toFixed(1) + '" y1="0" y2="' + H + '" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>';
+  return '<svg class="hist" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="1,000번 시뮬레이션의 도착 시각 분포">' + bars + line + '</svg>' +
+    '<div class="histlab"><span>' + toClock(lo) + '</span><span>점선: 마감 ' + state.deadline + '</span><span>' + toClock(hi) + '</span></div>';
+}
+
+function riskText(r, stops, legs){
+  if (r.type === 'leg'){
+    const a = stops[r.idx], b = stops[r.idx + 1], leg = legs[r.idx];
+    const link = '<a class="preview" href="preview.html?fn=' + encodeURIComponent(a.name) + '&fx=' + a.lng + '&fy=' + a.lat + '&tn=' + encodeURIComponent(b.name) + '&tx=' + b.lng + '&ty=' + b.lat + '">이 길 미리 걸어보기 →</a>';
+    return leg.kind === 'walk'
+      ? '<b>' + esc(a.name) + ' → ' + esc(b.name) + ' 걷기: 최대 +' + Math.round(r.p90) + '분</b><small>처음 가는 길이라 헤맬 수 있어요. 미리 보면 줄일 수 있어요.</small><br>' + link
+      : '<b>' + esc(a.name) + ' → ' + esc(b.name) + ' 대중교통: 최대 +' + Math.round(r.p90) + '분</b><small>배차 대기, 환승, 출구 찾기에서 시간이 늘어날 수 있어요.</small><br>' + link;
+  }
+  const s = stops[r.idx];
+  if (r.type === 'wait') return '<b>' + esc(s.name) + ' 웨이팅: 최대 ' + Math.round(r.p90) + '분</b><small>' + esc(s.congestSrc || '') + ' 기준으로 웨이팅을 늘려 계산했어요.</small>';
+  return '<b>' + esc(s.name) + '에서 예상보다 오래 머묾: 최대 +' + Math.round(r.p90) + '분</b><small>여행 중엔 계획보다 오래 머무는 경우가 많아요.</small>';
+}
+
+function renderSim(stops, legs, sim){
+  const pctv = Math.round(sim.success * 100), deadline = toMin(state.deadline);
+  const cls = pctv >= 85 ? 'ok' : pctv >= 60 ? 'mid' : 'bad';
+  const end = stops[stops.length - 1].name;
+  const top = sim.risks.filter(r => r.p90 >= 3).slice(0, 3);
+  let advice;
+  if (sim.p90 <= deadline) advice = '10번 중 9번 이상은 마감 전에 ' + esc(end) + '에 도착해요. 이대로 가도 좋아요.';
+  else {
+    advice = '10번 중 9번 마감을 지키려면 약 <b>' + Math.ceil(sim.p90 - deadline) + '분</b>을 줄여야 해요. ';
+    const t = top[0];
+    if (t && t.type === 'wait') advice += esc(stops[t.idx].name) + '을(를) 덜 붐비는 시간대로 옮기거나 빼 보세요.';
+    else if (t && t.type === 'leg') advice += '헤매기 쉬운 구간을 미리 걸어보거나, 머무는 시간을 조금 줄여 보세요.';
+    else advice += '머무는 시간을 조금씩 줄이거나 장소 하나를 빼 보세요.';
+  }
+  $('simBody').innerHTML =
+    '<div class="simtop"><div class="prob ' + cls + '">' + pctv + '%</div><p><b>' + state.deadline + '까지 ' + esc(end) + ' 도착 확률</b><br>' +
+    '보통은 ' + toClock(sim.p50) + ', 일이 꼬이면(10번 중 1번) ' + toClock(sim.p90) + '에 도착해요.<br>변수가 하나도 없으면 ' + toClock(sim.base) + '.</p></div>' +
+    histSvg(sim) +
+    (top.length ? '<ul class="risks">' + top.map(r => '<li>' + riskText(r, stops, legs) + '</li>').join('') + '</ul>' : '') +
+    '<div class="advice">' + advice + '</div>';
+  $('simMeta').textContent = sim.runs.toLocaleString() + '번 시뮬레이션 · ' + sim.engine + ' · 헤맬 확률, 웨이팅, 혼잡도 배수는 테스트로 조정해 갈 가정값이에요.';
+}
+
+/* ============ 일정표 ============ */
+function legHtml(a, b, leg){
+  let chips = '';
+  if (leg.kind === 'walk') chips = '<span class="chip walk">도보 ' + leg.minutes + '분</span>' + (leg.distance ? '<span>' + fmtDist(leg.distance) + '</span>' : '');
+  else {
+    chips = leg.legs.length ? leg.legs.map(l => '<span class="chip ' + l.mode + '">' + (l.mode === 'walk' ? '도보' : esc(l.name || (l.mode === 'bus' ? '버스' : '지하철'))) + ' ' + l.minutes + '분</span>').join('<span aria-hidden="true">→</span>')
+      : '<span class="chip">대중교통</span>';
+    chips += '<span>총 ' + leg.minutes + '분' + (leg.transfers > 0 ? ', 환승 ' + leg.transfers + '회' : '') + '</span>';
+  }
+  const meta = leg.estimate
+    ? '<div class="legmeta warn">경로 정보를 불러오지 못해 거리로 추정했어요' + (leg.why ? ' (' + esc(leg.why) + ')' : '') + '</div>'
+    : leg.source ? '<div class="legmeta">' + esc(leg.source) + ' 기준</div>' : '';
+  const link = leg.minutes > 0
+    ? '<a class="preview" href="preview.html?fn=' + encodeURIComponent(a.name) + '&fx=' + a.lng + '&fy=' + a.lat + '&tn=' + encodeURIComponent(b.name) + '&tx=' + b.lng + '&ty=' + b.lat + '">이 구간 길 미리 보기 →</a>' : '';
+  return '<div class="chips">' + chips + '</div>' + meta + link;
+}
+function renderTimeline(stops, legs, sim){
+  const ol = $('timeline'); ol.innerHTML = '';
+  let t = toMin(state.startTime);
+  stops.forEach((s, i) => {
+    if (i > 0){
+      const leg = legs[i-1];
+      const li = document.createElement('li'); li.className = 'leg';
+      li.innerHTML = '<div></div><div class="box">' + legHtml(stops[i-1], s, leg) + '</div>';
+      ol.appendChild(li);
+      t += leg.minutes;
+    }
+    const li = document.createElement('li'); li.className = 'stop';
+    let meta = '';
+    if (s.role === 'start') meta = '출발';
+    else if (s.role === 'end') meta = '도착';
+    else { meta = toClock(t) + ' 도착, ' + s.stay + '분 머문 뒤 ' + toClock(t + s.stay) + ' 출발' + (s.wait ? ' · 웨이팅 있는 곳' : ''); }
+    let extra = '';
+    if (sim && i > 0) extra = '<div class="meta">시뮬레이션: ' + toClock(sim.stops[i].p50) + ' ~ ' + toClock(sim.stops[i].p90) + ' 도착</div>';
+    let badge = '';
+    if (s.role === 'place' && s.congest){ const lv = levelAt(s, sim ? sim.stops[i].p50 : t); if (lv) badge = '<span class="cg ' + (LEVEL_CLASS[lv] || '') + '" title="' + esc(s.congestSrc || '') + '">' + lv + '</span>'; }
+    li.innerHTML = '<div class="time">' + toClock(t) + '</div><div class="box"><div class="name">' + esc(s.name) + badge + '</div><div class="meta">' + meta + '</div>' + extra + '</div>';
+    ol.appendChild(li);
+    if (s.role === 'place') t += s.stay;
+  });
+  const arrive = t, deadline = toMin(state.deadline), slack = deadline - arrive;
+  const sum = $('summary');
+  const waits = state.places.filter(p => p.wait).length;
+  sum.className = 'summary ' + (slack >= 0 ? 'ok' : 'bad');
+  sum.innerHTML = slack >= 0
+    ? '<b>' + esc(state.end.name) + ' 도착 예정 ' + toClock(arrive) + '</b><br>마감 ' + state.deadline + '까지 <b>' + slack + '분</b> 여유가 있어요.'
+    : '<b>' + esc(state.end.name) + ' 도착 예정 ' + toClock(arrive) + '</b><br>마감 ' + state.deadline + '보다 <b>' + (-slack) + '분</b> 늦어요. 장소를 줄이거나 머무는 시간을 줄여 보세요.';
+  if (waits) sum.innerHTML += '<small>웨이팅 있는 곳이 ' + waits + '곳 있어요. 웨이팅 시간은 다음 단계 시뮬레이션에서 반영돼요.</small>';
+  sum.innerHTML = '<span style="font-size:13px">변수 없는 기본 계산</span><br>' + sum.innerHTML;
+  $('result').hidden = false;
+  if (!sim) $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ============ 지도 ============ */
+let map, layer;
+function initMap(){
+  map = L.map('map', { zoomControl: true }).setView([37.55, 127.0], 12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+  layer = L.layerGroup().addTo(map);
+}
+function pin(p, label, color){
+  return L.marker([p.lat, p.lng], { title: p.name, icon: L.divIcon({ className: '', iconSize: null,
+    html: '<div style="transform:translate(-50%,-50%);background:' + color + ';color:#13233A;font:700 12px/24px sans-serif;min-width:24px;height:24px;padding:0 6px;border-radius:12px;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);white-space:nowrap">' + label + '</div>' }) });
+}
+function drawMap(stops, legs){
+  if (!map) return;
+  layer.clearLayers();
+  const pts = stops || [{ ...state.start, role: 'start' }, ...state.places.map(p => ({ ...p, role: 'place' })), { ...state.end, role: 'end' }];
+  const sameEnd = dist(state.start, state.end) < 30;
+  let n = 0;
+  pts.forEach(p => {
+    if (p.role === 'end' && sameEnd) return;
+    const label = p.role === 'start' ? (sameEnd ? '출발·도착' : '출발') : p.role === 'end' ? '도착' : String(++n);
+    pin(p, label, p.role === 'place' ? '#F5B700' : '#9BE3D8').addTo(layer);
+  });
+  for (let i = 0; i < pts.length - 1; i++){
+    const leg = legs && legs[i], a = pts[i], b = pts[i+1];
+    if (leg && leg.path && leg.path.length) L.polyline(leg.path, { color: '#0E8C7F', weight: 4 }).addTo(layer);
+    else L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: '#0E8C7F', weight: 3, dashArray: '6 6', opacity: legs ? .9 : .4 }).addTo(layer);
+  }
+  const b = L.latLngBounds(pts.map(p => [p.lat, p.lng]));
+  if (b.isValid()) map.fitBounds(b, { padding: [24, 24], maxZoom: 15 });
+}
+
+/* ============ 시작 ============ */
+async function boot(){
+  initMap();
+  try { const r = await fetch('/api/config'); if (r.ok) cfg = await r.json(); } catch (e) {}
+  let localKey = ''; try { localKey = localStorage.getItem('rf_kakao_key') || ''; } catch (e) {}
+  const kakaoKey = cfg.kakaoJsKey || localKey;
+  try { await loadKakao(kakaoKey); places = new kakao.maps.services.Places(); }
+  catch (e) { $('status').textContent = '카카오 장소 검색을 불러오지 못했어요. 배포 주소가 카카오 JavaScript SDK 도메인에 등록됐는지 확인해 주세요.'; }
+
+  $('date').value = state.date; $('startTime').value = state.startTime; $('deadline').value = state.deadline;
+  $('startQ').value = state.start.name; $('endQ').value = state.end.name;
+  $('date').onchange = () => { state.date = $('date').value; save(); };
+  $('startTime').onchange = () => { state.startTime = $('startTime').value || '11:00'; save(); markStale(); };
+  $('deadline').onchange = () => { state.deadline = $('deadline').value || '21:30'; save(); markStale(); };
+  attachSearch('startQ', it => { state.start = it; $('startQ').value = it.name; save(); markStale(); });
+  attachSearch('endQ', it => { state.end = it; $('endQ').value = it.name; save(); markStale(); });
+  attachSearch('addQ', it => { addPlace(it); $('addQ').value = ''; });
+  $('startQ').addEventListener('blur', () => setTimeout(() => $('startQ').value = state.start.name, 200));
+  $('endQ').addEventListener('blur', () => setTimeout(() => $('endQ').value = state.end.name, 200));
+
+  $('sample').onclick = async () => {
+    $('status').textContent = '예시 코스를 찾는 중';
+    for (const q of SAMPLE){ const d = await searchPlaces(q); if (d[0] && !state.places.some(p => p.name === d[0].name)) addPlace(d[0]); }
+    $('status').textContent = '';
+  };
+  $('clear').onclick = () => { state.places = []; save(); renderPlaces(); markStale(); $('result').hidden = true; };
+  $('compute').onclick = computeAll;
+
+  renderPlaces();
+  drawMap(null);
+}
+boot();
+</script>
+</body>
+</html>
